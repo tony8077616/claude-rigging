@@ -15,7 +15,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File $HOME\claude-config\install\
 powershell -NoProfile -ExecutionPolicy Bypass -File $HOME\claude-config\install\restore.ps1
 ```
 
-- 前置工具（node、python、uvx、Orca）不會自動安裝，restore 開頭會列出缺少的項目。
+- 前置工具（node、python、uvx）不會自動安裝，restore 開頭會列出缺少的項目。
 - 還原後執行 `claude` 登入（`.credentials.json` 不在 repo 內）。
 
 - 覆寫前的既有檔案會備份到 `~/.claude-restore-backup/<時間>/`。
@@ -41,12 +41,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File $HOME\claude-config\install\
 - `claude/`：`~/.claude` 白名單的鏡像。
 - `plugin/advisor-loop/`：Advisor 強制迴圈與 ultracode 注入的 plugin。
 - `install/`：`restore.ps1`、`mcp-servers.json`、`plugins-to-install.txt`。
-- `tools/`：`sync.ps1` 與白名單 `manifest.txt`。
+- `tools/`：`sync.ps1` 與白名單 `manifest.txt`；`strip-external.js` 在匯出時移除外部 app（calico、Orca）的設定。
 - `.claude-plugin/marketplace.json`：讓本 repo 可被 `claude plugin marketplace add` 加入。
 
 ## 刻意不收
 
-`.credentials.json`、`projects/`、`sessions/`、`security/`、`tmp/`、`state/`、外掛快取、memory（含基礎設施細節，先不收）、`~/.claude.json` 其他欄位（只取 `mcpServers`）、各工具安裝的 `skills/*`、舊副本 `hooks/advisor-loop`、`calico/`（第三方修補版的更新器，不屬於本 repo，sync 也會移除它的 hook）。
+`.credentials.json`、`projects/`、`sessions/`、`security/`、`tmp/`、`state/`、外掛快取、memory（含基礎設施細節，先不收）、`~/.claude.json` 其他欄位（只取 `mcpServers`）、各工具安裝的 `skills/*`、舊副本 `hooks/advisor-loop`、`calico/`（第三方修補版的更新器，不屬於本 repo，sync 也會移除它的 hook）、Orca 的 hook 與 statusLine 與快捷鍵綁定（外部 app 的設定，sync 由 `tools/strip-external.js` 移除）。
 
 ## 已知限制
 
@@ -56,6 +56,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File $HOME\claude-config\install\
 - restore 必須用 Windows PowerShell 5.1 執行（`powershell -File`）。pwsh 7 會重複跳脫傳給 `.ps1` shim 的 JSON 參數，腳本以 `#Requires -PSEdition Desktop` 在任何動作之前中止。
 - **重跑 restore：** 外掛重跑是冪等的；已存在的 MCP 印 `SKIP` 並保留原值；有 `FAIL` 時結束碼仍為 0。
 - **已實測：** 官方 marketplace 會自動提供外掛（`context7` 不需先加 marketplace）；不同家目錄與不同 repo 路徑都能正確展開。
-- 沒裝 Orca 時出現的 SessionEnd hook 錯誤可以忽略。
 - 本 repo 設計為原版 Claude 也能直接使用，不依賴第三方的修補版。`sync` 匯出時會移除 Calico 的更新 hook 與 `calico/` 的檔案，所以 `settings.json` 裡不會有它。
+- **在裝了 Orca 的機器上跑 restore，會用 repo 的 settings 覆蓋 live**，Orca 的 hook、statusLine 與快捷鍵會被拿掉（restore 會先備份原檔）。Orca 會不會自己補回來，未驗證。
 - fallback（找不到 claude 時改寫 `.claude.json`）已在 PS 5.1 用真實副本與合成案例測過：深度 5 的實際設定、大小寫不同的同名 key、20 位大整數、`1e-7`、`0.1`、空陣列、物件陣列、`null`、`true`、空字串 key。除 `mcpServers` 外，所有節點逐一比對一致。`ConvertTo-Json -Depth 50`，超過 50 層的資料沒有測過。

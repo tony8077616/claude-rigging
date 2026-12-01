@@ -21,15 +21,6 @@
             "timeout": 5
           }
         ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${HOME:fwd}/.orca/agent-hooks/orca-agent-hook.exe claude",
-            "timeout": 10
-          }
-        ]
       }
     ],
     "SessionStart": [
@@ -37,7 +28,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"C:/Program Files/nodejs/node.exe\" \"${HOME:fwd}/.claude/hooks/context-mode-cache-heal.mjs\"",
+            "command": "node \"${HOME:fwd}/.claude/hooks/context-mode-cache-heal.mjs\"",
             "timeout": 10
           }
         ]
@@ -51,15 +42,6 @@
             "async": true
           }
         ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${HOME:fwd}/.orca/agent-hooks/orca-agent-hook.exe claude",
-            "timeout": 10
-          }
-        ]
       }
     ],
     "PreToolUse": [
@@ -68,7 +50,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "C:/Program Files/nodejs/node.exe",
+            "command": "node",
             "args": [
               "${HOME:fwd}/.claude/hooks/semble/block-shell-search.js"
             ],
@@ -81,7 +63,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "C:/Program Files/nodejs/node.exe",
+            "command": "node",
             "args": [
               "${HOME:fwd}/.claude/hooks/semble/block-shell-search.js"
             ],
@@ -94,7 +76,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "C:/Program Files/nodejs/node.exe",
+            "command": "node",
             "args": [
               "${HOME:fwd}/.claude/hooks/semble/block-grep.js"
             ],
@@ -107,7 +89,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "C:/Program Files/nodejs/node.exe",
+            "command": "node",
             "args": [
               "${HOME:fwd}/.claude/hooks/semble/block-ctx-execute.js"
             ],
@@ -134,176 +116,13 @@
             "timeout": 5
           }
         ]
-      },
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${HOME:fwd}/.orca/agent-hooks/orca-agent-hook.exe claude",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${HOME:fwd}/.orca/agent-hooks/orca-agent-hook.exe claude",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "StopFailure": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${HOME:fwd}/.orca/agent-hooks/orca-agent-hook.exe claude",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "SubagentStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${HOME:fwd}/.orca/agent-hooks/orca-agent-hook.exe claude",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "SubagentStop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${HOME:fwd}/.orca/agent-hooks/orca-agent-hook.exe claude",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "TeammateIdle": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${HOME:fwd}/.orca/agent-hooks/orca-agent-hook.exe claude",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${HOME:fwd}/.orca/agent-hooks/orca-agent-hook.exe claude",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "PostToolUseFailure": [
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${HOME:fwd}/.orca/agent-hooks/orca-agent-hook.exe claude",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "PermissionRequest": [
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${HOME:fwd}/.orca/agent-hooks/orca-agent-hook.exe claude",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "PostCompact": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${HOME:fwd}/.orca/agent-hooks/orca-agent-hook.exe claude",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "SessionEnd": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${HOME:fwd}/.orca/agent-hooks/orca-agent-hook.exe claude",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "Elicitation": [
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${HOME:fwd}/.orca/agent-hooks/orca-agent-hook.exe claude",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "ElicitationResult": [
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${HOME:fwd}/.orca/agent-hooks/orca-agent-hook.exe claude",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "PostToolBatch": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${HOME:fwd}/.orca/agent-hooks/orca-agent-hook.exe claude",
-            "timeout": 10
-          }
-        ]
       }
     ]
   },
   "enableWorkflows": true,
   "workflowSizeGuideline": "unrestricted",
   "defaultShell": "powershell",
-  "statusLine": {
-    "type": "command",
-    "command": "${HOME:fwd}/.orca/agent-hooks/claude-statusline.cmd"
-  },
   "enabledPlugins": {
-    "ecc@ecc": true,
     "flightdeck@claude-flightdeck": true,
     "ponytail@ponytail": true,
     "cloudflare@cloudflare": true,
@@ -326,7 +145,8 @@
     "code-simplifier@synced": false,
     "commit-commands@synced": false,
     "explanatory-output-style@synced": false,
-    "advisor-loop@claude-config": true
+    "advisor-loop@claude-config": true,
+    "ecc@ecc": true
   },
   "extraKnownMarketplaces": {
     "ecc": {
@@ -698,7 +518,7 @@
     "ecc@ecc": {
       "options": {
         "hooks_enabled": true,
-        "hook_profile": "standard"
+        "hook_profile": "minimal"
       }
     },
     "flightdeck@claude-flightdeck": {

@@ -33,12 +33,6 @@ foreach ($name in @('node', 'git', 'python', 'gh', 'uvx', 'claude')) {
     $cmd = Get-Command $name -ErrorAction SilentlyContinue
     if ($cmd) { Write-Host "OK   $name" } else { Write-Host "MISS $name" }
 }
-$orcaHook = Join-Path $HOME '.orca\agent-hooks\orca-agent-hook.exe'
-if (Test-Path -LiteralPath $orcaHook) {
-    Write-Host 'OK   Orca hook'
-} else {
-    Write-Host 'MISS Orca hook (statusLine 與 Stop hook 依賴它)'
-}
 
 # ---- Step 2：token 展開表（用執行當下的自動變數 $HOME、$Repo）----
 # repo 內的 ${HOME}、${REPO} 等 token 會換成本機實際路徑；與 sync.ps1 的 $tokenPairs 對應。
