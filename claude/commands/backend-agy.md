@@ -4,7 +4,7 @@ description: 後端多模型流程（Claude 版，不呼叫 agy）。取代 ecc:
 
 # Backend - 後端導向開發（不呼叫 agy）
 
-> **2026-12-01 起本指令不由 Claude Code 呼叫 agy（Antigravity）。** Antigravity FAQ 明列「把 `agy` 包進第三方 coding agent」在消費型方案不被支援。原本由 agy 負責的 Ideation、Plan、Optimize 改由 Claude 子代理執行，角色檔（`~/.claude/prompts/agy/`）仍作為子代理的指示。agy 只保留給使用者在自己的終端機手動使用（見文末「選用：手動 agy」）。
+> **2026-12-01 起本指令不由 Claude Code 呼叫 agy（Antigravity）。** 依 [Antigravity FAQ](https://www.antigravity.google/docs/faq) 與 [Additional Terms §6](https://www.antigravity.google/terms)，未修改的 headless 與被當成子代理呼叫雖被允許，但把 harness 當成外部 agent loop 的裸模型（raw model proxy）有風險，因此採保守做法，不自動呼叫。原本由 agy 負責的 Ideation、Plan、Optimize 改由 Claude 子代理執行，角色檔（`~/.claude/prompts/agy/`）仍作為子代理的指示。agy 只保留給使用者在自己的終端機手動使用（見文末「選用：手動 agy」）。
 
 流程：Research → Ideation → Plan → Execute → Optimize → Review。所有程式修改由 Claude 執行。
 
@@ -56,10 +56,10 @@ Agent({
 
 ## 選用：手動 agy（由使用者在自己的終端機執行，Claude 不執行）
 
-若你想自己用 agy 看一份獨立意見，在你自己的終端機執行，Claude 不會讀取或處理其結果：
+若你想自己用 agy 看一份獨立意見，在你自己的終端機、專案根目錄執行，Claude 不會讀取或處理其結果。prompt 檔 = 角色檔（`analyzer.md` 或 `architect.md`）內容加上你的任務描述，不要貼程式碼片段，讓 agy 以自己的工具讀取 repo：
 
 ```
 agy --mode plan --model gemini-4-argon-high -p "$(cat <你的 prompt 檔>)"
 ```
 
-`--mode plan` 必須保留，否則 headless 預設 Auto 模式會寫檔。
+`--mode plan` 必須保留，否則 headless 預設 Auto 模式會寫檔。plan 模式下，寫檔請求可能變成 brain 目錄中的 artifact，不一定出現在 stdout，這是預期行為。若你的 agy 支援 `--add-dir`，請限定在專案目錄，不要包含 `~/.claude`（以 `agy --help` 確認）。執行前先確認工作樹沒有 `.env`、金鑰或憑證等秘密；agy 讀到的檔案內容會送到 Google。
