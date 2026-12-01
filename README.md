@@ -46,7 +46,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File $HOME\claude-config\install\
 
 ## 刻意不收
 
-`.credentials.json`、`projects/`、`sessions/`、`security/`、`tmp/`、`state/`、外掛快取、memory（含基礎設施細節，先不收）、`~/.claude.json` 其他欄位（只取 `mcpServers`）、各工具安裝的 `skills/*`、舊副本 `hooks/advisor-loop`、`calico/`（第三方修補版的更新器，不屬於本 repo，sync 也會移除它的 hook）、Orca 的 hook 與 statusLine 與快捷鍵綁定（外部 app 的設定，sync 由 `tools/strip-external.js` 移除）、context-mode 的 `context-mode-cache-heal.mjs` 與它的 SessionStart hook（1.0.169 外掛的自動部署遺留；目前的外掛版本不部署它，由外掛自己處理）。
+`.credentials.json`、`projects/`、`sessions/`、`security/`、`tmp/`、`state/`、外掛快取、memory（含基礎設施細節，先不收）、`~/.claude.json` 其他欄位（只取 `mcpServers`）、各工具安裝的 `skills/*`、舊副本 `hooks/advisor-loop`、`calico/`（第三方修補版的更新器，不屬於本 repo，sync 也會移除它的 hook）、Orca 的 hook 與 statusLine 與快捷鍵綁定（外部 app 的設定，sync 由 `tools/strip-external.js` 移除）、context-mode 的 `context-mode-cache-heal.mjs` 與它的 SessionStart hook（1.0.169 外掛的自動部署遺留；目前安裝的 2.2.4 不部署它。2.2.4 是否會清除舊檔，未驗證）。
 
 ## 已知限制
 
