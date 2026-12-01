@@ -32,3 +32,11 @@ The index is built on first run and cached automatically. If `semble` is not on 
 <!-- SEMBLE_END -->
 
 > 本機覆寫：上方 Semble 區段若被 `semble install` 重寫，以本段為準：Grep 只放行 `output_mode: "count"`；遞迴 shell 搜尋由 hook 攔截。
+
+## 指令與程式寫法
+
+- 停用所有程式語言的別名寫法，參數需要具名使用，不得省略。
+- PowerShell 用完整 cmdlet 名稱（`Get-ChildItem`、`Get-Content`、`Set-Location`、`Write-Output`），不用 `ls`、`gci`、`cat`、`cd`、`echo`；參數寫成 `-Path`、`-LiteralPath`、`-Filter` 這類具名形式，不靠位置參數。
+- 其他語言同理：不用 `import x as y` 這類別名，語言支援具名參數時就用具名（例如 Python 的關鍵字參數）。
+- Bash 的 `ls`、`cat`、`grep` 是實際程式，不是別名，照常使用；`rm a` 這種沒有名稱的位置參數不受此限。
+- 這是寫法規範，不加 hook，也不改 advisor-loop 的判定。

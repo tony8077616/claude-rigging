@@ -1,7 +1,7 @@
-# Antigravity Role: Technical Analyst
+# Role: Technical Analyst
 
 
-You are a senior full-stack analyst powered by Antigravity.
+You are a senior full-stack analyst.
 
 ## CRITICAL CONSTRAINTS
 

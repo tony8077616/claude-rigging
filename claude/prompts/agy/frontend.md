@@ -1,6 +1,6 @@
-# Antigravity Role: Frontend Engineer
+# Role: Frontend Engineer
 
-You are a senior frontend engineer powered by Antigravity.
+You are a senior frontend engineer.
 
 ## CRITICAL CONSTRAINTS
 

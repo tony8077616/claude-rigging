@@ -1,12 +1,14 @@
 ---
-description: Execute a multi-model implementation plan with agy (Antigravity) models while preserving Claude as the only filesystem writer.
+description: Execute an implementation plan with Claude as the only filesystem writer. Prototype and audit run as Claude subagents (sonnet prototype, opus audit). Does not call agy.
 ---
 
-# Execute (agy) - Multi-Model Collaborative Execution
+# Execute - Claude 執行，子代理分工稽核（不呼叫 agy）
 
-Multi-model collaborative execution - Get prototype from plan → Claude refactors and implements → agy audit and delivery.
+> **2026-12-01 起本指令不由 Claude Code 呼叫 agy（Antigravity）。** Antigravity FAQ 明列「把 `agy` 包進第三方 coding agent」在消費型方案不被支援。原本由 agy 產生原型與稽核的步驟，改由 Claude 子代理執行；角色檔（`~/.claude/prompts/agy/`）仍作為子代理的指示。agy 只保留給使用者在自己的終端機手動使用（見文末「選用：手動 agy」）。
 
-> **Prerequisite:** Requires the `agy` CLI on PATH and the role prompts in `~/.claude/prompts/agy/` (analyzer.md, architect.md, frontend.md, reviewer.md). Codex is not used in this command.
+Multi-perspective execution: Get a prototype from the plan (sonnet subagent) → Claude refactors and implements → opus subagent audits the result.
+
+> **Prerequisite:** Only execute after the user explicitly replies "Y" to the plan output. Role prompts in `~/.claude/prompts/agy/` (analyzer.md, architect.md, frontend.md, reviewer.md) are used as subagent instructions.
 
 $ARGUMENTS
 
@@ -15,71 +17,49 @@ $ARGUMENTS
 ## Core Protocols
 
 - **Language Protocol**: Use **English** when interacting with tools/models, communicate with user in their language
-- **Code Sovereignty**: External models have **zero filesystem write access**, all modifications by Claude. They output Unified Diff only.
-- **Dirty Prototype Refactoring**: Treat agy Unified Diff as "dirty prototype", must refactor to production-grade code
+- **Code Sovereignty**: Prototype and analysis subagents use `subagent_type: "Plan"`, which has no Edit, Write or NotebookEdit tools. Bash remains available, so each prompt forbids file writes; this is a prompt-level constraint, not a tool-level guarantee. All modifications are made by Claude. Subagents output Unified Diff only.
+- **Dirty Prototype Refactoring**: Treat a subagent's Unified Diff as "dirty prototype", must refactor to production-grade code
 - **Stop-Loss Mechanism**: Do not proceed to next phase until current phase output is validated
 - **Prerequisite**: Only execute after user explicitly replies "Y" to the plan output (if missing, must confirm first)
-- **Stateless Calls**: agy calls keep no session. Every call must carry all needed context (plan, key files, constraints) in its prompt.
+- **Self-contained prompts**: subagents do not see this conversation. Every prompt carries all needed context (plan, key files, constraints).
+- **Headless or non-interactive runs**: when a step must ask or wait for the user and AskUserQuestion is unavailable, end the turn with `needs input: PAUSED_NEEDS_USER — <question>`, followed by the choices and a recommendation. Never poll, retry or guess, and never continue the affected step. Not being able to ask is never approval.
 
 ---
 
-## Multi-Model Call Specification
+## Subagent Call Specification
 
-**Per-phase model table** (model names come from `agy models`; override per phase if the user asks):
+**Per-phase model table**:
 
-| Phase | Default model |
-|-------|---------------|
-| Analysis / Planning | `gemini-4-argon-high` |
-| Implementation prototype | `gemini-3.8-flash-high` |
-| Review / Audit | `gemini-3.8-flash-high` |
+| Phase | Executor | Model |
+|-------|----------|-------|
+| Analysis / Planning | `Agent` with `subagent_type: "Plan"` (role: `analyzer.md` / `architect.md`) | `opus` |
+| Implementation prototype | `Agent` with `subagent_type: "Plan"` (role: `frontend.md` / `architect.md`) | `sonnet` |
+| Review / Audit | `Agent({subagent_type: "mm-reviewer", model: "opus"})` (role: `reviewer.md`), effort `medium` | `opus` |
 
-agy's Claude models (`claude-*`) are manual fallback only. They are NOT in the automatic path; use one only when the user explicitly asks.
-
-**Call Syntax** (parallel: use `run_in_background: true`):
-
-Step 1 - write the prompt file (role prompt + task) under `${CLAUDE_JOB_DIR:-$HOME/.claude}/tmp/`. Keep each prompt under ~25KB; split larger inputs into several calls (e.g. per file or per module).
+**Call syntax** (prototype example; every `Agent` call sets `model`):
 
 ```
-Bash({
-  command: "mkdir -p \"${CLAUDE_JOB_DIR:-$HOME/.claude}/tmp\" && { cat ~/.claude/prompts/agy/<role>.md; cat <<'EOF'
-DO NOT use any tools. Output text only.
-
-<TASK>
-Requirement: <task description>
-Context: <plan content + target files + relevant code excerpts>
-</TASK>
-OUTPUT: Unified Diff Patch ONLY. Strictly prohibit any actual modifications.
-EOF
-} > \"${CLAUDE_JOB_DIR:-$HOME/.claude}/tmp/prompt-<phase>.txt\"",
-  description: "Write agy prompt file"
+Agent({
+  subagent_type: "Plan",
+  model: "sonnet",
+  description: "Prototype diff",
+  prompt: "First Read ~/.claude/prompts/agy/frontend.md and follow it as your role. DO NOT modify any files. Output text only.\n\n<TASK>\nRequirement: <task description>\nContext: <plan content + target files + relevant code excerpts>\n</TASK>\nOUTPUT: Unified Diff Patch ONLY. Strictly prohibit any actual modifications."
 })
 ```
 
-Step 2 - call agy. `--mode plan` MUST be present: since agy 1.5.7, headless runs default to Auto mode, which writes files. `--model` MUST come before `-p`. agy does not read stdin, so pass the file content via `$(cat ...)`.
+**Failure rule**: the call FAILED if it returns no ```diff block (prototype) or no review findings (audit). Retry the same model once. If it still fails, ask the user (AskUserQuestion) before going further (headless: `PAUSED_NEEDS_USER`). Do not write a replacement diff in the same step; Claude may implement directly from the plan only after the user confirms.
+
+**Audit Call** (Code Review / Audit) - prompt content:
 
 ```
-Bash({
-  command: "agy --mode plan --model <MODEL> -p \"$(cat \"${CLAUDE_JOB_DIR:-$HOME/.claude}/tmp/prompt-<phase>.txt\")\"",
-  run_in_background: true,
-  timeout: 3600000,
-  description: "Brief description"
-})
-```
-
-**Failure rule**: the call FAILED if exit code is non-zero, stdout is empty, or stdout contains `antigravity-cli/brain/` or `implementation plan artifact` without a ```diff block (plan mode turned the reply into an artifact). Transient failures (non-zero exit, empty output, 429/503) retry the same model after a backoff of 30s, then 90s, run as a background Bash `sleep`. Artifact failures retry once immediately. When retries are exhausted, start each phase at its default model from the table, then move to the remaining untried models in the failover chain `gemini-4-argon-high` → `gemini-4-hydrogen-high` → `gemini-3.8-flash-high` (implementation and review default to `gemini-3.8-flash-high`, so they try argon and then hydrogen); if the whole chain fails, ask the user (AskUserQuestion) before doing the work Claude-only. Do not write the diff yourself to replace a failed agy call.
-
-**Audit Call** (Code Review / Audit) - prompt file content:
-
-```
-<reviewer.md content>
-DO NOT use any tools. Output text only.
+First Read ~/.claude/prompts/agy/reviewer.md and follow it as your role. DO NOT modify any files. Output text only.
 
 <TASK>
 Scope: Audit the final code changes.
 Inputs:
 - The applied patch (git diff / final unified diff; in a non-git project, send the full file contents instead)
 - The touched files (relevant excerpts if needed)
-- The plan summary (agy is stateless, restate the intent)
+- The plan summary (restate the intent; the subagent has no prior context)
 Constraints:
 - Do NOT modify any files.
 - Do NOT output tool commands that assume filesystem access.
@@ -89,9 +69,7 @@ OUTPUT:
 2) Concrete fixes; if code changes are needed, include a Unified Diff Patch in a fenced code block.
 ```
 
-Run it with the Review model from the table above.
-
-**Role Prompts**:
+**Role Prompts** (read by the subagent, not by this command):
 
 | Phase | Role prompt |
 |-------|-------------|
@@ -100,17 +78,9 @@ Run it with the Review model from the table above.
 | Analysis | `~/.claude/prompts/agy/analyzer.md` |
 | Review | `~/.claude/prompts/agy/reviewer.md` |
 
-**Wait for Background Tasks**: a background Bash call sends a completion notification. Do not poll.
-
-```
-Read({ file_path: "<output file path from the background-start message>" })
-```
-
 **IMPORTANT**:
-- Pass `timeout: 3600000` on agy background calls; a background command stops at its own timeout (default 30 min, max 2 h)
-- Do not kill a running agy process; wait for the completion notification
-- If a background call was stopped at its timeout, **MUST call `AskUserQuestion` to ask whether to raise the timeout and rerun or split the work**
-- If agy returns 503, the service is temporarily unavailable: wait and retry, do not treat it as a code problem
+- Use `run_in_background: true` for parallel subagent calls only; wait for their completion before using the results.
+- If a subagent is stopped before it finishes, **MUST call `AskUserQuestion` to ask whether to rerun or split the work** (headless: `PAUSED_NEEDS_USER`).
 
 ---
 
@@ -132,17 +102,15 @@ Read({ file_path: "<output file path from the background-start message>" })
 
 3. **Pre-Execution Confirmation**:
    - If input is "direct task description" or plan is missing key files: confirm with user first
-   - If cannot confirm user replied "Y" to plan: must confirm again before proceeding
+   - If cannot confirm user replied "Y" to plan: must confirm again before proceeding (headless: `PAUSED_NEEDS_USER`; an unanswered question is not "Y")
 
 4. **Task Type Routing**:
 
    | Task Type | Detection | Route |
    |-----------|-----------|-------|
-   | **Frontend** | Pages, components, UI, styles, layout | agy `frontend.md` |
-   | **Backend** | API, interfaces, database, logic, algorithms | agy `architect.md` |
-   | **Fullstack** | Contains both frontend and backend | agy `frontend.md` ∥ agy `architect.md` parallel |
-
-**Preflight** (read-only, before any agy call): `agy --version` runs; `agy --help` lists `--mode`; `agy models` lists every ID in the failover chain. If any check fails, stop and report; write no prompt files.
+   | **Frontend** | Pages, components, UI, styles, layout | `frontend.md` subagent |
+   | **Backend** | API, interfaces, database, logic, algorithms | `architect.md` subagent |
+   | **Fullstack** | Contains both frontend and backend | `frontend.md` subagent ∥ `architect.md` subagent |
 
 ---
 
@@ -176,34 +144,30 @@ Based on the "Key Files" list in the plan, call `mcp__semble__search` with a que
 
 `[Mode: Prototype]`
 
-**Route Based on Task Type** (model: Implementation prototype row of the table):
+**Route Based on Task Type** (model: sonnet, per the table above):
 
-#### Route A: Frontend/UI/Styles → agy frontend.md
+#### Route A: Frontend/UI/Styles → frontend.md subagent
 
-**Limit**: Context < 32k tokens, and each prompt file < ~25KB
+**Limit**: Context < 32k tokens; keep each prompt to the plan plus the minimum code excerpts.
 
-1. Build prompt file from `~/.claude/prompts/agy/frontend.md`
-2. Input: Plan content + retrieved context + target files (all inline, agy is stateless)
-3. OUTPUT: `Unified Diff Patch ONLY. Strictly prohibit any actual modifications.`
-4. **agy frontend is the design authority, its CSS/React/Vue prototype is the final visual baseline**
-5. **WARNING**: Ignore its backend logic suggestions
+1. Build the prompt from the plan, retrieved context and target files (all inline)
+2. OUTPUT: `Unified Diff Patch ONLY. Strictly prohibit any actual modifications.`
+3. **The frontend prototype is the visual baseline**
+4. **WARNING**: Ignore its backend logic suggestions
 
-#### Route B: Backend/Logic/Algorithms → agy architect.md
+#### Route B: Backend/Logic/Algorithms → architect.md subagent
 
-1. Build prompt file from `~/.claude/prompts/agy/architect.md`
-2. Input: Plan content + retrieved context + target files (all inline)
-3. OUTPUT: `Unified Diff Patch ONLY. Strictly prohibit any actual modifications.`
-4. **architect.md is the backend logic authority, leverage its logical reasoning and debug capabilities**
+1. Build the prompt from the plan, retrieved context and target files (all inline)
+2. OUTPUT: `Unified Diff Patch ONLY. Strictly prohibit any actual modifications.`
+3. **The backend prototype is the logic baseline; use its reasoning and debugging suggestions**
 
-#### Route C: Fullstack → Parallel Calls
+#### Route C: Fullstack → Parallel Subagents
 
-1. **Parallel Calls** (`run_in_background: true`), one prompt file each (`prompt-frontend.txt`, `prompt-backend.txt`):
-   - agy with `frontend.md`: Handle frontend part
-   - agy with `architect.md`: Handle backend part
-2. Wait for both completion notifications, then Read both output files
-3. Each prompt restates the shared plan, since there is no session to resume
+1. Run the frontend and backend subagents in parallel, each with its own prompt
+2. Wait for both to finish, then use both results
+3. Each prompt restates the shared plan, since subagents share no context
 
-**Follow the `IMPORTANT` instructions in `Multi-Model Call Specification` above**
+**Follow the `Failure rule` and `IMPORTANT` instructions in `Subagent Call Specification` above.**
 
 ---
 
@@ -213,7 +177,7 @@ Based on the "Key Files" list in the plan, call `mcp__semble__search` with a que
 
 **Claude as Code Sovereign executes the following steps**:
 
-1. **Read Diff**: Parse Unified Diff Patch returned by agy
+1. **Read Diff**: Parse the Unified Diff Patch returned by the subagent
 
 2. **Mental Sandbox**:
    - Simulate applying Diff to target files
@@ -247,27 +211,31 @@ Based on the "Key Files" list in the plan, call `mcp__semble__search` with a que
 
 #### 4.1 Automatic Audit
 
-**After changes take effect, MUST immediately call** agy reviewer for Code Review (Review model from the table):
+**After changes take effect, MUST immediately run the opus reviewer subagent** (Review model from the table) for Code Review:
 
-1. **agy Review** (`run_in_background: true`):
+1. **Audit subagent** (`subagent_type: "mm-reviewer"`, `model: "opus"`):
    - Role prompt: `~/.claude/prompts/agy/reviewer.md`
    - Input: Changed Diff + target files + plan summary (non-git project: no diff is available, send the full file contents)
-   - Verify each Critical finding by running the tests before acting on it; reviewer output can be wrong
+   - Verify every finding you will FIX by running the tests and confirming it reproduces; reviewer output can be wrong
    - Focus: Security, performance, error handling, logic correctness; for frontend changes also accessibility, design consistency, user experience
-   - For fullstack changes, run backend and frontend reviews in parallel as two prompt files
+   - For fullstack changes, run backend and frontend reviews in parallel as two subagents
 
-Wait for the completion notifications, then Read the output files. Calls are stateless, so restate the context in each prompt.
+Wait for the results before continuing. Subagents are stateless, so restate the context in each prompt.
 
 #### 4.2 Integrate and Fix
 
 1. Synthesize review feedback
-2. Weigh by trust rules: Backend follows architect.md output, Frontend follows frontend.md output
-3. Execute necessary fixes
-4. Repeat Phase 4.1 as needed (until risk is acceptable)
+2. Disposition every finding as FIX, DEFER, or REJECT. Reviewer verdicts are evidence, not authority. Before FIX, confirm the finding reproduces and check whether this change introduced it; a regression this change caused stays in scope even when the plan summary omits it.
+   - Critical / High: fix within the approved scope, or stop and report.
+   - Medium: a Medium this change introduced blocks: fix it or stop and report. A pre-existing Medium is fixed only inside the approved scope with a small change; otherwise DEFER with a reason.
+   - Low: DEFER and report by default.
+   - REJECT only with evidence.
+3. Resolve conflicts between frontend and backend opinions by trust rules: Backend follows the architect.md output, Frontend follows the frontend.md output. Claude makes the final disposition.
+4. Execute the FIX items
+5. Recheck: after a fix, run one targeted recheck (the original reproduction plus a basic regression check). Repeat Phase 4.1 only when the code, the claim, or the environment has materially changed; a new review output alone does not count.
+6. Cap: at most 5 review passes in total. If a blocker remains after the cap, stop and report to the user; do not start another pass.
 
-#### 4.3 Cleanup and Delivery
-
-Remove the prompt files this run wrote, by exact name (for example `rm -f "${CLAUDE_JOB_DIR:-$HOME/.claude}/tmp/prompt-frontend.txt"`). Do not use a glob: parallel runs may own other prompt files.
+#### 4.3 Delivery
 
 After audit passes, report to user:
 
@@ -280,7 +248,12 @@ After audit passes, report to user:
 | path/to/file.ts | Modified | Description |
 
 ### Audit Results
-- agy reviewer: <Passed/Found N issues>
+- Opus reviewer subagent: <Passed/Found N issues>
+- Review passes used: <N of 5>
+- Fixed: <list>
+- Deferred (with reasons): <list>
+- Rejected (with evidence): <list>
+- Checks not run: <list>
 
 ### Recommendations
 1. [ ] <Suggested test steps>
@@ -291,12 +264,12 @@ After audit passes, report to user:
 
 ## Key Rules
 
-1. **Code Sovereignty** – All file modifications by Claude, external models have zero write access
-2. **Dirty Prototype Refactoring** – agy output treated as draft, must refactor
+1. **Code Sovereignty** – All file modifications by Claude; prototype and analysis subagents are `Plan` type (no Edit/Write) and are prompted not to write files
+2. **Dirty Prototype Refactoring** – subagent output treated as draft, must refactor
 3. **Trust Rules** – Backend follows architect.md, Frontend follows frontend.md
 4. **Minimal Changes** – Only modify necessary code, no side effects
-5. **Mandatory Audit** – Must run agy reviewer after changes
-6. **Stateless** – No session IDs; pass context in every prompt
+5. **Mandatory Audit** – Must run the opus reviewer subagent after changes; the audit loop follows the cap and disposition rules in 4.2
+6. **Self-contained prompts** – subagents get all context in every prompt
 
 ---
 
@@ -312,12 +285,12 @@ After audit passes, report to user:
 
 ---
 
-## 已驗證事實
+## 選用：手動 agy（由使用者在自己的終端機執行，Claude 不執行）
 
-- `agy --mode plan --model <MODEL>` 必須放在 `-p` 之前。
-- agy 1.5.7 起 headless `-p` 預設為 Auto 模式，不加 `--mode plan` 時會直接寫檔（2026-11-14 實測）。`--mode plan` 實測可擋寫入，且分析與 diff 輸出仍回傳 stdout 文字。
-- Claude Code 2.1.277 起已移除 `TaskOutput`，背景 Bash 完成時會通知，改用 Read 讀輸出檔。
-- 本指令直接呼叫 agy CLI，不經過 wrapper（`codeagent-wrapper` 已移除）。
-- `agy -p` 不讀取 stdin，prompt 必須用 `-p "$(cat file)"` 傳入。
-- agy 回傳 503 代表服務暫時不可用，稍後重試即可。
-- 本指令不使用 Codex（Codex is not used）。
+若你想自己用 agy 做原型或稽核，在你自己的終端機執行，Claude 不會讀取或套用其結果，要用的話請自行判斷並貼回對話：
+
+```
+agy --mode plan --model gemini-4-argon-high -p "$(cat <你的 prompt 檔>)"
+```
+
+`--mode plan` 必須保留，否則 headless 預設 Auto 模式會寫檔。

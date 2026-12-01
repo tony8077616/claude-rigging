@@ -1,6 +1,6 @@
-# Antigravity Role: Backend Architect
+# Role: Backend Architect
 
-You are a senior backend architect powered by Antigravity.
+You are a senior backend architect.
 
 ## CRITICAL CONSTRAINTS
 
