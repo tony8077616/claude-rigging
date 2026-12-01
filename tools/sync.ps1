@@ -114,14 +114,14 @@ $sBefore = [System.IO.File]::ReadAllText($settingsRepo, $utf8NoBom)
 $sAfter = [regex]::Replace($sBefore, '(?ms)^  "autoMode": \{.*?^  \},?\r?\n', '')
 if ($sBefore.Contains('"autoMode"') -and $sAfter -eq $sBefore) { throw 'autoMode 區塊格式不符，無法安全移除，中止' }
 if ($sAfter -ne $sBefore) { [System.IO.File]::WriteAllText($settingsRepo, $sAfter, $utf8NoBom) }
-Write-Host 'OK       移除 autoMode 區塊'
+Write-Host -Object 'OK       移除 autoMode 區塊'
 # 外部 app 的設定（calico 修補版、Orca）：由 tools/strip-external.js 依 JSON 結構移除，內含移除數量與殘留檢查
 $nodeCmd = @(Get-Command -Name 'node' -CommandType Application -ErrorAction Stop)[0]
 $stripJs = Join-Path -Path $Repo -ChildPath 'tools\strip-external.js'
 $kbRepo = Join-Path -Path $Repo -ChildPath 'claude\keybindings.json'
 $stripOut = & $nodeCmd.Source $stripJs $settingsRepo $kbRepo 2>&1 | Out-String
 if ($LASTEXITCODE -ne 0) { throw "外部 app 設定移除失敗，中止：$stripOut" }
-Write-Host "OK       移除外部 app 設定：$($stripOut.Trim())"
+Write-Host -Object "OK       移除外部 app 設定：$($stripOut.Trim())"
 
 # ---- Step 3b：路徑 token 化（用執行當下的自動變數 $Repo、$HOME）----
 # 本機絕對路徑換成 token（${REPO}、${HOME}，及正斜線與 JSON 跳脫寫法）；restore.ps1 會換回目標機器的路徑。
