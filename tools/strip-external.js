@@ -4,7 +4,8 @@
 'use strict';
 const fs = require('fs');
 
-const HOOK_MARKERS = ['calico/update.ps1', '/.orca/agent-hooks/'];
+// context-mode-cache-heal：context-mode 外掛（1.0.169）自動部署的舊版遺留，目前安裝的 2.2.4 不部署它
+const HOOK_MARKERS = ['calico/update.ps1', '/.orca/agent-hooks/', 'context-mode-cache-heal'];
 const KEYBIND_PREFIXES = ['command:orca-'];
 
 function fail(msg) {

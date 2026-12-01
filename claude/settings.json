@@ -28,15 +28,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${HOME:fwd}/.claude/hooks/context-mode-cache-heal.mjs\"",
-            "timeout": 10
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
             "command": "node ${HOME:fwd}/.claude/hooks/tmp-cleanup.js",
             "timeout": 5,
             "async": true
